@@ -13,6 +13,10 @@ const getAllKnowledgePoints = async (req, res) => {
     try {
         const knowledgePoints = await prisma.knowledgePoint.findMany({
             orderBy: { id: 'asc' },
+            // --- 核心修改：同时获取关联的学科信息 ---
+            include: {
+                subject: true,
+            }
         });
         res.status(200).json(knowledgePoints);
     } catch (error) {
@@ -79,7 +83,6 @@ const updateKnowledgePoint = async (req, res) => {
         }
 
         const { name, subjectId } = req.body;
-        // 验证请求体中是否包含要更新的数据
         if (!name && !subjectId) {
             return res.status(400).json({ error: '请求体中至少需要提供 name 或 subjectId 来进行更新。' });
         }
@@ -87,14 +90,13 @@ const updateKnowledgePoint = async (req, res) => {
         const updatedKnowledgePoint = await prisma.knowledgePoint.update({
             where: { id: knowledgePointId },
             data: {
-                name: name, // 如果 name 未提供，则为 undefined，Prisma 会忽略它
-                subjectId: subjectId ? parseInt(subjectId, 10) : undefined, // 如果 subjectId 提供了，确保是数字
+                name: name,
+                subjectId: subjectId ? parseInt(subjectId, 10) : undefined,
             },
         });
         res.status(200).json(updatedKnowledgePoint);
 
     } catch (error) {
-        // 检查是否是因为记录不存在而导致的更新失败
         if (error.code === 'P2025') {
             return res.status(404).json({ error: `ID 为 ${req.params.id} 的知识点不存在，无法更新。` });
         }
@@ -126,11 +128,10 @@ const deleteKnowledgePoint = async (req, res) => {
     }
 };
 
-// 确保所有函数都被导出
 module.exports = {
     getAllKnowledgePoints,
     getKnowledgePointById,
     createKnowledgePoint,
-    updateKnowledgePoint, // 导出新函数
+    updateKnowledgePoint,
     deleteKnowledgePoint,
 };

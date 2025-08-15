@@ -40,16 +40,25 @@ export const adminGetAllExams = (subjectId) => {
     return apiClient.get('/admin/exams', { params: { subjectId } });
 };
 
-// ... 其他 Admin API 保持不变 ...
-export const getAllKnowledgePoints = () => apiClient.get('/admin/knowledge-points');
+// --- Admin Question Bank APIs ---
 export const adminGetAllQuestions = (subjectId) => apiClient.get('/admin/questions', { params: { subjectId } });
 export const adminGetQuestionById = (questionId) => apiClient.get(`/admin/questions/${questionId}`);
 export const adminCreateQuestion = (questionData) => apiClient.post('/admin/questions', questionData);
 export const adminUpdateQuestion = (questionId, questionData) => apiClient.put(`/admin/questions/${questionId}`, questionData);
 export const adminDeleteQuestion = (questionId) => apiClient.delete(`/admin/questions/${questionId}`);
 
-// 添加缺失的函数
+// --- Admin Knowledge Point APIs ---
+export const getAllKnowledgePoints = () => apiClient.get('/admin/knowledge-points');
+export const createKnowledgePoint = (pointData) => apiClient.post('/admin/knowledge-points', pointData);
+export const updateKnowledgePoint = (pointId, pointData) => apiClient.put(`/admin/knowledge-points/${pointId}`, pointData);
+export const deleteKnowledgePoint = (pointId) => apiClient.delete(`/admin/knowledge-points/${pointId}`);
+
+// --- Admin Exam-Question Association APIs (核心修改) ---
 export const getQuestionsForExam = (examId) => apiClient.get(`/admin/exams/${examId}/questions`);
-export const deleteQuestion = (examId, questionId) => apiClient.delete(`/admin/exams/${examId}/questions/${questionId}`);
+// 新增：将一组题库中的题目ID关联到一份试卷上
+export const addQuestionsToExam = (examId, questionIds) => apiClient.post(`/admin/exams/${examId}/questions/associate`, { questionIds });
+// 修改：将 deleteQuestion 重命名并修改其功能为 "移除关联"
+export const removeQuestionFromExam = (examId, questionId) => apiClient.delete(`/admin/exams/${examId}/questions/${questionId}/dissociate`);
+
 
 export default apiClient;

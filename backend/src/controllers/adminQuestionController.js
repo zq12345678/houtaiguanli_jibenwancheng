@@ -6,13 +6,21 @@ const prisma = require('../config/prismaClient');
  */
 const getAllQuestions = async (req, res) => {
     try {
-        const { subjectId } = req.query; // 允许通过 URL query 参数进行筛选，例如 /questions?subjectId=1
+        const { subjectId } = req.query;
 
         const whereClause = subjectId ? { subjectId: parseInt(subjectId) } : {};
 
         const questions = await prisma.question.findMany({
             where: whereClause,
-            include: { subject: true, knowledgePoints: true },
+            // --- 核心修改：通过嵌套include获取考试局信息 ---
+            include: {
+                subject: {
+                    include: {
+                        examBoard: true
+                    }
+                },
+                knowledgePoints: true
+            },
             orderBy: { id: 'asc' },
         });
         res.status(200).json(questions);
@@ -27,7 +35,6 @@ const getAllQuestions = async (req, res) => {
  */
 const createQuestion = async (req, res) => {
     try {
-        // 核心修改：不再从 URL params 获取 examId
         const {
             subjectId,
             questionText,
@@ -133,7 +140,6 @@ const deleteQuestion = async (req, res) => {
     }
 };
 
-// 我们还需要一个获取单个题目的函数，用于编辑
 const getQuestionById = async (req, res) => {
     try {
         const { id } = req.params;

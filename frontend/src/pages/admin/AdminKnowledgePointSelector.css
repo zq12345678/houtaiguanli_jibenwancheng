@@ -1,0 +1,67 @@
+/* frontend/src/pages/admin/AdminKnowledgePointSelector.css */
+.knowledge-point-selector {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 0;
+}
+
+.knowledge-point-tag {
+    background-color: #f0f0f7;
+    color: #333;
+    border: 1px solid #ddd;
+    border-radius: 20px;
+    padding: 6px 12px;
+    font-size: 0.9em;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.knowledge-point-tag.selected {
+    background-color: #007bff;
+    color: white;
+    border-color: #007bff;
+}
+
+.knowledge-point-tag:hover {
+    background-color: #e0e0e7;
+}
+
+.knowledge-point-tag.selected:hover {
+    background-color: #0056b3;
+}
+
+.new-knowledge-point-input-group {
+    display: flex;
+    margin-top: 10px;
+    width: 100%;
+}
+
+.new-knowledge-point-input-group input {
+    flex-grow: 1;
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px 0 0 4px;
+    font-size: 0.9em;
+}
+
+.new-knowledge-point-input-group button {
+    background-color: #28a745;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 0 4px 4px 0;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background-color 0.2s;
+}
+
+.new-knowledge-point-input-group button:hover {
+    background-color: #1e7e34;
+}
+
+.info-text {
+    color: #777;
+    font-size: 0.9em;
+    margin-top: 5px;
+}

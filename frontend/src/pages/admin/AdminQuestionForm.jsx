@@ -2,12 +2,12 @@
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-// 1. 导入 adminUpdateQuestion API 函数
-import { adminGetAllSubjects, adminCreateQuestion, adminGetQuestionById, adminUpdateQuestion } from '../../services/api';
+import { adminGetAllSubjects, adminCreateQuestion, adminGetQuestionById, adminUpdateQuestion, getAllKnowledgePoints, createKnowledgePoint } from '../../services/api';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
 import './Admin.css';
 import './AdminQuestionForm.css';
+import './AdminKnowledgePointSelector.css';
 
 const AdminQuestionForm = () => {
     const { questionId } = useParams();
@@ -32,9 +32,12 @@ const AdminQuestionForm = () => {
     });
 
     const [subjects, setSubjects] = useState([]);
+    const [allKnowledgePoints, setAllKnowledgePoints] = useState([]);
     const [pageLoading, setPageLoading] = useState(true);
     const [formSubmitting, setFormSubmitting] = useState(false);
     const [error, setError] = useState(null);
+    const [newKnowledgePointName, setNewKnowledgePointName] = useState('');
+    const [creatingNewKnowledgePoint, setCreatingNewKnowledgePoint] = useState(false);
 
     useEffect(() => {
         const loadInitialData = async () => {
@@ -43,18 +46,15 @@ const AdminQuestionForm = () => {
                 setError(null);
 
                 const subjectsPromise = adminGetAllSubjects();
+                const knowledgePointsPromise = getAllKnowledgePoints();
 
                 if (isEditing) {
                     const questionPromise = adminGetQuestionById(questionId);
-                    const [subjectsResponse, questionResponse] = await Promise.all([subjectsPromise, questionPromise]);
+                    const [subjectsResponse, knowledgePointsResponse, questionResponse] = await Promise.all([subjectsPromise, knowledgePointsPromise, questionPromise]);
 
-                    const sortedSubjects = subjectsResponse.data.sort((a, b) => {
-                        const boardA = a.examBoard?.name || '';
-                        const boardB = b.examBoard?.name || '';
-                        if (boardA.localeCompare(boardB) !== 0) return boardA.localeCompare(boardB);
-                        return a.name.localeCompare(b.name);
-                    });
+                    const sortedSubjects = subjectsResponse.data.sort((a, b) => (a.examBoard?.name || '').localeCompare(b.examBoard?.name || '') || a.name.localeCompare(b.name));
                     setSubjects(sortedSubjects);
+                    setAllKnowledgePoints(knowledgePointsResponse.data);
 
                     const questionData = questionResponse.data;
                     setFormData({
@@ -72,14 +72,10 @@ const AdminQuestionForm = () => {
                     });
 
                 } else {
-                    const subjectsResponse = await subjectsPromise;
-                    const sortedSubjects = subjectsResponse.data.sort((a, b) => {
-                        const boardA = a.examBoard?.name || '';
-                        const boardB = b.examBoard?.name || '';
-                        if (boardA.localeCompare(boardB) !== 0) return boardA.localeCompare(boardB);
-                        return a.name.localeCompare(b.name);
-                    });
+                    const [subjectsResponse, knowledgePointsResponse] = await Promise.all([subjectsPromise, knowledgePointsPromise]);
+                    const sortedSubjects = subjectsResponse.data.sort((a, b) => (a.examBoard?.name || '').localeCompare(b.examBoard?.name || '') || a.name.localeCompare(b.name));
                     setSubjects(sortedSubjects);
+                    setAllKnowledgePoints(knowledgePointsResponse.data);
                 }
 
             } catch (err) {
@@ -96,6 +92,8 @@ const AdminQuestionForm = () => {
         const { name, value, type, checked } = e.target;
         if (name === 'isRealExam') {
             setFormData(prev => ({ ...prev, isRealExam: value === 'true' }));
+        } else if (name === 'subjectId') {
+            setFormData(prev => ({ ...prev, subjectId: value, knowledgePointIds: [] }));
         } else {
             setFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
         }
@@ -106,11 +104,9 @@ const AdminQuestionForm = () => {
     };
 
     const handleOptionChange = (index, field, value) => {
-        const newOptions = formData.options.map(opt => ({ ...opt }));
+        const newOptions = formData.options.map((opt, i) => i === index ? { ...opt, [field]: value } : opt);
         if (field === 'isCorrect') {
             newOptions.forEach((option, i) => { option.isCorrect = (i === index); });
-        } else {
-            newOptions[index][field] = value;
         }
         setFormData(prev => ({ ...prev, options: newOptions }));
     };
@@ -124,20 +120,51 @@ const AdminQuestionForm = () => {
         setFormData(prev => ({ ...prev, options: prev.options.filter((_, i) => i !== index) }));
     };
 
-    // 2. 实现完整的创建与更新逻辑
+    const handleKnowledgePointToggle = (pointId) => {
+        setFormData(prev => ({
+            ...prev,
+            knowledgePointIds: prev.knowledgePointIds.includes(pointId)
+                ? prev.knowledgePointIds.filter(id => id !== pointId)
+                : [...prev.knowledgePointIds, pointId],
+        }));
+    };
+
+    const handleNewKnowledgePointChange = (e) => {
+        setNewKnowledgePointName(e.target.value);
+    };
+
+    const handleCreateNewKnowledgePoint = async () => {
+        if (!newKnowledgePointName.trim() || !formData.subjectId) {
+            setError('请填写知识点名称并选择所属学科。');
+            return;
+        }
+        setCreatingNewKnowledgePoint(true);
+        try {
+            const response = await createKnowledgePoint({ name: newKnowledgePointName, subjectId: parseInt(formData.subjectId) });
+            const newPoint = response.data;
+            setAllKnowledgePoints(prev => [...prev, newPoint]);
+            setFormData(prev => ({ ...prev, knowledgePointIds: [...prev.knowledgePointIds, newPoint.id] }));
+            setNewKnowledgePointName('');
+            setError(null);
+        } catch (err) {
+            setError('创建知识点失败，请重试。');
+            console.error(err);
+        } finally {
+            setCreatingNewKnowledgePoint(false);
+        }
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError(null);
 
-        if (formData.questionType === 'MULTIPLE_CHOICE') {
-            if (!formData.options.some(opt => opt.isCorrect)) {
-                setError('错误：请为选择题勾选一个正确答案。');
-                return;
-            }
-            if (formData.options.some(opt => !opt.text || opt.text === '<p><br></p>')) {
-                setError('错误：所有选项内容都不能为空。');
-                return;
-            }
+        if (formData.questionType === 'MULTIPLE_CHOICE' && !formData.options.some(opt => opt.isCorrect)) {
+            setError('错误：请为选择题勾选一个正确答案。');
+            return;
+        }
+        if (formData.questionType === 'MULTIPLE_CHOICE' && formData.options.some(opt => !opt.text || opt.text === '<p><br></p>')) {
+            setError('错误：所有选项内容都不能为空。');
+            return;
         }
 
         setFormSubmitting(true);
@@ -153,19 +180,17 @@ const AdminQuestionForm = () => {
                 realExamYear: formData.isRealExam && formData.realExamYear ? parseInt(formData.realExamYear) : null,
                 realExamMonth: formData.isRealExam && formData.realExamMonth ? parseInt(formData.realExamMonth) : null,
                 options: formData.questionType === 'MULTIPLE_CHOICE' ? formData.options : [],
-                knowledgePointIds: formData.knowledgePointIds.map(id => parseInt(id))
+                knowledgePointIds: formData.knowledgePointIds.map(id => parseInt(id)),
             };
 
             if (isEditing) {
-                // 编辑模式：调用更新API
                 await adminUpdateQuestion(questionId, questionData);
                 alert('题目更新成功！');
             } else {
-                // 创建模式：调用创建API
                 await adminCreateQuestion(questionData);
                 alert('题目创建成功！');
             }
-            navigate('/admin/questions'); // 操作成功后返回题库列表
+            navigate('/admin/questions');
 
         } catch (err) {
             setError(err.response?.data?.error || `${isEditing ? '更新' : '创建'}题目失败，请检查所有必填项。`);
@@ -173,6 +198,8 @@ const AdminQuestionForm = () => {
             setFormSubmitting(false);
         }
     };
+
+    const filteredKnowledgePoints = allKnowledgePoints.filter(kp => kp.subjectId === parseInt(formData.subjectId));
 
     if (pageLoading) {
         return <div className="admin-container"><h1>正在加载...</h1></div>;
@@ -190,7 +217,7 @@ const AdminQuestionForm = () => {
             </p>
 
             <form onSubmit={handleSubmit} className="admin-form">
-                {/* 第一部分：核心内容 */}
+                {/* --- 第一部分：核心内容 (已恢复) --- */}
                 <div className="form-section">
                     <div className="form-group">
                         <label htmlFor="subjectId">所属学科 *</label>
@@ -201,17 +228,19 @@ const AdminQuestionForm = () => {
                             ))}
                         </select>
                     </div>
+
                     <div className="form-group">
                         <label>题干内容 *</label>
                         <ReactQuill theme="snow" value={formData.questionText} onChange={(content) => handleQuillChange(content, 'questionText')} />
                     </div>
+
                     <div className="form-group">
                         <label>附加材料 (可选)</label>
                         <ReactQuill theme="snow" value={formData.stimulusText} onChange={(content) => handleQuillChange(content, 'stimulusText')} />
                     </div>
                 </div>
 
-                {/* 第二部分：题目属性 */}
+                {/* --- 第二部分：题目属性 (已恢复) --- */}
                 <div className="form-section">
                     <div className="form-grid">
                         <div className="form-group">
@@ -233,14 +262,43 @@ const AdminQuestionForm = () => {
                         </div>
                     </div>
                     <div className="form-group">
-                        <label htmlFor="knowledgePointIds">知识点 (可选)</label>
-                        <select id="knowledgePointIds" name="knowledgePointIds" value={formData.knowledgePointIds} onChange={handleChange} multiple>
-                        </select>
-                        <small>按住 Command (Mac) 或 Ctrl (Windows) 来选择多个。</small>
+                        <label htmlFor="knowledgePointIds" className="form-label-bold">知识点 (可选)</label>
+                        {formData.subjectId ? (
+                            <div className="knowledge-point-selector">
+                                {filteredKnowledgePoints.map(kp => (
+                                    <button
+                                        key={kp.id}
+                                        type="button"
+                                        className={`knowledge-point-tag ${formData.knowledgePointIds.includes(kp.id) ? 'selected' : ''}`}
+                                        onClick={() => handleKnowledgePointToggle(kp.id)}
+                                    >
+                                        {kp.name}
+                                    </button>
+                                ))}
+                                <div className="new-knowledge-point-input-group">
+                                    <input
+                                        type="text"
+                                        placeholder="输入新知识点并创建"
+                                        value={newKnowledgePointName}
+                                        onChange={handleNewKnowledgePointChange}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={handleCreateNewKnowledgePoint}
+                                        disabled={creatingNewKnowledgePoint || !newKnowledgePointName.trim()}
+                                        className="admin-button primary"
+                                    >
+                                        {creatingNewKnowledgePoint ? '创建中...' : '+ 创建'}
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <p className="info-text">请先选择所属学科以加载知识点。</p>
+                        )}
                     </div>
                 </div>
 
-                {/* 第三部分：真题信息 */}
+                {/* --- 第三部分：真题信息 (已恢复) --- */}
                 <div className="form-section">
                     <div className="form-group">
                         <label>是否为真题 *</label>
@@ -270,7 +328,7 @@ const AdminQuestionForm = () => {
                     )}
                 </div>
 
-                {/* 第四部分：答案与解析 */}
+                {/* --- 第四部分：答案与解析 (保留新版UI) --- */}
                 <div className="form-section">
                     {formData.questionType === 'MULTIPLE_CHOICE' && (
                         <div className="form-group">
