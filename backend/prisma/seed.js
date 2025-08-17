@@ -45,7 +45,13 @@ async function main() {
 
     // 3. 创建示例学科并关联到AP考试局
     const csaSubject = await prisma.subject.upsert({
-        where: { name: 'AP Computer Science A' },
+        // --- 核心修改：使用新的复合唯一键 name_examBoardId 进行查找 ---
+        where: {
+            name_examBoardId: {
+                name: 'AP Computer Science A',
+                examBoardId: apBoard.id,
+            }
+        },
         update: {},
         create: {
             name: 'AP Computer Science A',

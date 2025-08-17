@@ -2,17 +2,25 @@
 const prisma = require('../config/prismaClient');
 
 /**
- * 获取题库中的所有题目 (可按学科筛选)
+ * 获取题库中的所有题目 (可按学科或考试局筛选)
  */
 const getAllQuestions = async (req, res) => {
     try {
-        const { subjectId } = req.query;
+        const { subjectId, examBoardId } = req.query;
 
-        const whereClause = subjectId ? { subjectId: parseInt(subjectId) } : {};
+        const whereClause = {};
+        if (subjectId) {
+            whereClause.subjectId = parseInt(subjectId);
+        }
+        // --- 核心修改：增加按 examBoardId 筛选的逻辑 ---
+        if (examBoardId) {
+            whereClause.subject = {
+                examBoardId: parseInt(examBoardId),
+            };
+        }
 
         const questions = await prisma.question.findMany({
             where: whereClause,
-            // --- 核心修改：通过嵌套include获取考试局信息 ---
             include: {
                 subject: {
                     include: {

@@ -1,16 +1,21 @@
 // backend/src/routes/adminExamBoardRoutes.js
 const express = require('express');
 const router = express.Router();
-const { createExamBoard, getAllExamBoards } = require('../controllers/examBoardController');
+const {
+    createExamBoard,
+    getAllExamBoards,
+    updateExamBoard,
+    deleteExamBoard,
+    deleteMultipleExamBoards // 导入新函数
+} = require('../controllers/examBoardController');
 
-// POST /api/admin/examboards - 创建一个新的考试局
+// 注意：我们将批量删除的路由放在最前面
+// 使用 POST 是因为 DELETE 请求通常不建议携带请求体（body）
+router.post('/bulk-delete', deleteMultipleExamBoards);
+
 router.post('/', createExamBoard);
-
-// GET /api/admin/examboards - 获取所有考试局
 router.get('/', getAllExamBoards);
-
-// 未来可以添加更新和删除的功能
-// router.put('/:id', updateExamBoard);
-// router.delete('/:id', deleteExamBoard);
+router.put('/:id', updateExamBoard);
+router.delete('/:id', deleteExamBoard);
 
 module.exports = router;

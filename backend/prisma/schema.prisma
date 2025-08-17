@@ -1,4 +1,4 @@
-// backend/prisma/schema.prisma (最终完整版)
+// backend/prisma/schema.prisma
 
 generator client {
   provider = "prisma-client-js"
@@ -33,13 +33,16 @@ model ExamBoard {
 
 model Subject {
   id              Int              @id @default(autoincrement())
-  name            String           @unique
+  name            String
   examBoard       ExamBoard        @relation(fields: [examBoardId], references: [id])
   examBoardId     Int
   createdAt       DateTime         @default(now())
   exams           Exam[]
   knowledgePoints KnowledgePoint[]
   questions       Question[]
+
+  // --- 核心修改：将唯一性约束改为 name 和 examBoardId 的复合约束 ---
+  @@unique([name, examBoardId])
 }
 
 enum ExamType {
@@ -57,18 +60,18 @@ model Exam {
   createdAt       DateTime         @default(now())
   createdBy       User             @relation(fields: [createdById], references: [id])
   createdById     String
-  // --- 核心修改：关系指向新的中间模型 ---
   questions       ExamQuestion[]
   submissions     ExamSubmission[]
+
+  // --- 核心修改：将唯一性约束改为 title 和 subjectId 的复合约束 ---
+  @@unique([title, subjectId])
 }
 
-// --- 新增：明确的试卷-题目关系模型 ---
 model ExamQuestion {
   exam       Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
   examId     String
   question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
   questionId String
-  // 核心字段：用于存储题号
   order      Int
 
   @@id([examId, questionId])
@@ -98,16 +101,18 @@ model Question {
   multipleChoiceOptions   MultipleChoiceOption[]
   userAnswers             UserAnswer[]
   knowledgePoints         KnowledgePoint[]
-  // --- 核心修改：关系指向新的中间模型 ---
   exams                   ExamQuestion[]
 }
 
 model KnowledgePoint {
   id        Int        @id @default(autoincrement())
-  name      String     @unique
+  name      String
   subject   Subject    @relation(fields: [subjectId], references: [id])
   subjectId Int
   questions Question[]
+
+  // 同一个学科下的知识点名称应该是唯一的
+  @@unique([name, subjectId])
 }
 
 model MultipleChoiceOption {

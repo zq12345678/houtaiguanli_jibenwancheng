@@ -1,32 +1,40 @@
 // frontend/src/pages/admin/AddQuestionFromBankModal.jsx
 
 import React, { useState, useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { adminGetAllQuestions } from '../../services/api';
 import './Admin.css';
-import './AddQuestionFromBankModal.css'; // 为弹窗创建专门的样式文件
+import './AddQuestionFromBankModal.css';
 
-const AddQuestionFromBankModal = ({ examId, existingQuestionIds, onClose, onAdd }) => {
+const AddQuestionFromBankModal = ({ examId, subjectId, existingQuestionIds, onClose, onAdd }) => {
     const [allQuestions, setAllQuestions] = useState([]);
     const [selectedQuestionIds, setSelectedQuestionIds] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [searchTerm, setSearchTerm] = useState('');
+    const location = useLocation();
 
     useEffect(() => {
         const fetchAllQuestions = async () => {
+            if (!subjectId) {
+                setError('无法确定当前试卷的学科。');
+                setLoading(false);
+                return;
+            }
             try {
-                const response = await adminGetAllQuestions();
-                // 过滤掉当前试卷中已经存在的题目
+                // --- 核心修复：将 subjectId 包装成对象再传递 ---
+                const response = await adminGetAllQuestions({ subjectId });
+
                 const availableQuestions = response.data.filter(q => !existingQuestionIds.includes(q.id));
                 setAllQuestions(availableQuestions);
             } catch (err) {
-                setError('加载题库失败，请稍后重试。');
+                setError('加载题库失败，请稍候重试。');
             } finally {
                 setLoading(false);
             }
         };
         fetchAllQuestions();
-    }, [existingQuestionIds]);
+    }, [subjectId, existingQuestionIds]);
 
     const handleToggleSelection = (questionId) => {
         setSelectedQuestionIds(prev =>
@@ -103,11 +111,25 @@ const AddQuestionFromBankModal = ({ examId, existingQuestionIds, onClose, onAdd 
                         ))}
                         </tbody>
                     </table>
+
+                    {!loading && filteredQuestions.length === 0 && (
+                        <div className="empty-state-message">
+                            <p>题库中暂无该学科下的可用题目。</p>
+                            <p>您可以先去题库创建新题目，然后再回来添加。</p>
+                            <Link
+                                to="/admin/questions/new"
+                                state={{ from: location.pathname }}
+                                className="admin-button primary"
+                            >
+                                前往创建题目
+                            </Link>
+                        </div>
+                    )}
                 </div>
 
                 <div className="modal-actions">
                     <button type="button" className="admin-button" onClick={onClose}>取消</button>
-                    <button type="button" className="admin-button primary" onClick={handleSubmit}>
+                    <button type="button" className="admin-button primary" onClick={handleSubmit} disabled={filteredQuestions.length === 0}>
                         添加 {selectedQuestionIds.length > 0 ? `(${selectedQuestionIds.length})` : ''} 道题目
                     </button>
                 </div>

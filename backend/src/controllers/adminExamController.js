@@ -1,7 +1,6 @@
 // backend/src/controllers/adminExamController.js
 const prisma = require('../config/prismaClient');
 
-// ... getAllExams, getExamById 函数保持不变 ...
 const getAllExams = async (req, res) => {
     try {
         const { subjectId } = req.query;
@@ -22,10 +21,14 @@ const getAllExams = async (req, res) => {
         res.status(500).json({ error: '获取试卷列表失败' });
     }
 };
+
 const getExamById = async (req, res) => {
     try {
         const { id } = req.params;
-        const exam = await prisma.exam.findUnique({ where: { id } });
+        const exam = await prisma.exam.findUnique({
+            where: { id },
+            include: { subject: true }
+        });
         if (!exam) return res.status(404).json({ error: '试卷未找到' });
         res.status(200).json(exam);
     } catch (error) {
@@ -33,23 +36,10 @@ const getExamById = async (req, res) => {
     }
 };
 
-// --- 核心修改：为 createExam 函数增加详细的诊断日志 ---
 const createExam = async (req, res) => {
-    console.log('--- 诊断: 进入 createExam 函数 ---');
     try {
-        console.log('诊断 (1/5): 成功进入 try 代码块');
-
         const { title, durationMinutes, subjectId, examType } = req.body;
-        console.log('诊断 (2/5): 从 req.body 获取的数据:', { title, durationMinutes, subjectId, examType });
-
-        // 这是最关键的诊断点
-        console.log('诊断 (3/5): 检查 req.user 对象:', req.user);
-        if (!req.user || !req.user.id) {
-            console.error('致命错误: req.user 或 req.user.id 不存在！');
-            return res.status(500).json({ error: '服务器内部错误：无法识别用户信息' });
-        }
         const creatorId = req.user.id;
-        console.log(`诊断 (4/5): 成功获取到创建者 ID: ${creatorId}`);
 
         const newExam = await prisma.exam.create({
             data: {
@@ -60,47 +50,78 @@ const createExam = async (req, res) => {
                 createdById: creatorId,
             },
         });
-
-        console.log('诊断 (5/5): 数据库创建成功！');
         res.status(201).json(newExam);
 
     } catch (error) {
-        // 如果程序能运行到这里，我们就能看到详细的 Prisma 错误
-        console.error("--- 捕获到错误! ---");
-        console.error("详细错误信息:", error);
+        console.error("创建试卷失败:", error);
         res.status(500).json({ error: '创建试卷失败' });
     }
 };
 
-// ... updateExam, deleteExam 函数保持不变 ...
 const updateExam = async (req, res) => {
     try {
         const { id } = req.params;
-        const { title, durationMinutes, subjectId, examType } = req.body;
+        const { title, durationMinutes, examType } = req.body;
+
+        if (!title || !durationMinutes || !examType) {
+            return res.status(400).json({ error: '所有字段都不能为空。' });
+        }
+
         const updatedExam = await prisma.exam.update({
             where: { id },
             data: {
                 title,
                 durationMinutes: parseInt(durationMinutes),
-                subjectId: parseInt(subjectId),
                 examType,
             },
         });
         res.status(200).json(updatedExam);
     } catch (error) {
+        if (error.code === 'P2025') {
+            return res.status(404).json({ error: `ID 为 ${req.params.id} 的试卷不存在。` });
+        }
         res.status(500).json({ error: '更新试卷失败' });
     }
 };
+
+// (核心修改) 删除单个试卷，自动级联删除关联
 const deleteExam = async (req, res) => {
     try {
         const { id } = req.params;
+        // Prisma Schema 中设置了 onDelete: Cascade，因此删除 Exam 会自动删除关联的 ExamQuestion
         await prisma.exam.delete({ where: { id } });
         res.status(204).send();
     } catch (error) {
+        if (error.code === 'P2025') {
+            return res.status(404).json({ error: `ID 为 ${req.params.id} 的试卷不存在。` });
+        }
         res.status(500).json({ error: '删除试卷失败' });
     }
 };
 
+// (新增) 批量删除试卷
+const deleteMultipleExams = async (req, res) => {
+    const { ids } = req.body;
+
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: '需要提供一个包含ID的数组。' });
+    }
+
+    try {
+        // Prisma 的 deleteMany 会自动处理级联删除（基于 Schema 定义）
+        await prisma.exam.deleteMany({
+            where: { id: { in: ids } },
+        });
+
+        res.status(204).send();
+    } catch (error) {
+        if (error.code === 'P2025') {
+            return res.status(404).json({ error: '一个或多个指定的试卷不存在。' });
+        }
+        console.error('批量删除试卷时发生错误:', error);
+        res.status(500).json({ error: '批量删除试卷时发生内部错误。' });
+    }
+};
 
 module.exports = {
     getAllExams,
@@ -108,4 +129,5 @@ module.exports = {
     createExam,
     updateExam,
     deleteExam,
+    deleteMultipleExams, // 导出新函数
 };

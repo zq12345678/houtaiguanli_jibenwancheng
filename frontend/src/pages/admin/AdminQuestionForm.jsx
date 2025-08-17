@@ -1,10 +1,11 @@
 // frontend/src/pages/admin/AdminQuestionForm.jsx
 
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { adminGetAllSubjects, adminCreateQuestion, adminGetQuestionById, adminUpdateQuestion, getAllKnowledgePoints, createKnowledgePoint } from '../../services/api';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
+import AdminWorkflowGuide from '../../components/AdminWorkflowGuide'; // 导入新组件
 import './Admin.css';
 import './AdminQuestionForm.css';
 import './AdminKnowledgePointSelector.css';
@@ -12,7 +13,9 @@ import './AdminKnowledgePointSelector.css';
 const AdminQuestionForm = () => {
     const { questionId } = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
     const isEditing = Boolean(questionId);
+    const fromPath = location.state?.from || '/admin/questions';
 
     const [formData, setFormData] = useState({
         subjectId: '',
@@ -190,7 +193,7 @@ const AdminQuestionForm = () => {
                 await adminCreateQuestion(questionData);
                 alert('题目创建成功！');
             }
-            navigate('/admin/questions');
+            navigate(fromPath);
 
         } catch (err) {
             setError(err.response?.data?.error || `${isEditing ? '更新' : '创建'}题目失败，请检查所有必填项。`);
@@ -207,6 +210,7 @@ const AdminQuestionForm = () => {
 
     return (
         <div className="admin-container">
+            <AdminWorkflowGuide activeStepId={2.1} />
             <header className="admin-header">
                 <h1>{isEditing ? '编辑题目' : '创建新题目'}</h1>
             </header>
@@ -217,7 +221,6 @@ const AdminQuestionForm = () => {
             </p>
 
             <form onSubmit={handleSubmit} className="admin-form">
-                {/* --- 第一部分：核心内容 (已恢复) --- */}
                 <div className="form-section">
                     <div className="form-group">
                         <label htmlFor="subjectId">所属学科 *</label>
@@ -240,7 +243,6 @@ const AdminQuestionForm = () => {
                     </div>
                 </div>
 
-                {/* --- 第二部分：题目属性 (已恢复) --- */}
                 <div className="form-section">
                     <div className="form-grid">
                         <div className="form-group">
@@ -298,7 +300,6 @@ const AdminQuestionForm = () => {
                     </div>
                 </div>
 
-                {/* --- 第三部分：真题信息 (已恢复) --- */}
                 <div className="form-section">
                     <div className="form-group">
                         <label>是否为真题 *</label>
@@ -328,7 +329,6 @@ const AdminQuestionForm = () => {
                     )}
                 </div>
 
-                {/* --- 第四部分：答案与解析 (保留新版UI) --- */}
                 <div className="form-section">
                     {formData.questionType === 'MULTIPLE_CHOICE' && (
                         <div className="form-group">
@@ -356,7 +356,7 @@ const AdminQuestionForm = () => {
 
                 {error && <p className="error-message">{error}</p>}
                 <div className="form-actions">
-                    <button type="button" className="admin-button" onClick={() => navigate('/admin/questions')}>取消</button>
+                    <button type="button" className="admin-button" onClick={() => navigate(fromPath)}>取消</button>
                     <button type="submit" className="admin-button primary" disabled={formSubmitting}>{formSubmitting ? '保存中...' : '保存题目'}</button>
                 </div>
             </form>

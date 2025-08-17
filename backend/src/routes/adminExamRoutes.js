@@ -6,16 +6,18 @@ const {
     getExamById,
     createExam,
     updateExam,
-    deleteExam
+    deleteExam,
+    deleteMultipleExams // 导入新函数
 } = require('../controllers/adminExamController');
 
-// 1. 导入新的控制器
 const {
     getAssociatedQuestions,
     associateQuestions,
     dissociateQuestion
 } = require('../controllers/adminExamQuestionController');
 
+// (新增) 批量删除路由
+router.post('/bulk-delete', deleteMultipleExams);
 
 router.get('/', getAllExams);
 router.post('/', createExam);
@@ -23,15 +25,9 @@ router.get('/:id', getExamById);
 router.put('/:id', updateExam);
 router.delete('/:id', deleteExam);
 
-// --- 核心修改：定义新的、精确的路由规则 ---
-// GET /api/admin/exams/:examId/questions -> 获取试卷的题目列表
+// --- 试卷与题目的关联路由 ---
 router.get('/:examId/questions', getAssociatedQuestions);
-
-// POST /api/admin/exams/:examId/questions/associate -> 批量关联题目
 router.post('/:examId/questions/associate', associateQuestions);
-
-// DELETE /api/admin/exams/:examId/questions/:questionId/dissociate -> 解除单个题目关联
 router.delete('/:examId/questions/:questionId/dissociate', dissociateQuestion);
-
 
 module.exports = router;

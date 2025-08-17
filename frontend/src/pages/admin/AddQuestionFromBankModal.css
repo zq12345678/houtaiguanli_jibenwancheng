@@ -22,3 +22,21 @@
     border: 1px solid #e0e0e0;
     border-radius: 4px;
 }
+
+/* --- 新增样式：为空状态添加样式 --- */
+.empty-state-message {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: #6c757d;
+    font-size: 1.1rem;
+    line-height: 1.6;
+}
+
+.empty-state-message p {
+    margin: 0 0 1rem 0;
+}
+
+.empty-state-message .admin-button {
+    margin-top: 1rem;
+    font-size: 1rem;
+}
